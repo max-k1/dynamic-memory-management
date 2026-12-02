@@ -1,0 +1,15 @@
+#ifndef FREELIST_H
+#define FREELIST_H
+
+#include <stddef.h>
+
+typedef struct common_header {
+    int size;
+    struct common_header *next;
+} common_header_t;
+
+void init_free_list(void *mem, size_t mem_size);
+
+common_header_t *find_first_fit(size_t num_bytes);
+
+#endif
