@@ -10,6 +10,6 @@ typedef struct common_header {
 
 void init_free_list(void *mem, size_t mem_size);
 
-common_header_t *find_first_fit(size_t num_bytes);
+common_header_t *find_first_fit(common_header_t *head, size_t num_bytes);
 
 #endif

@@ -80,6 +80,18 @@ void* allocate_block(common_header_t* block, size_t aligned_bytes){
     return (char*)block + header_size;
     }
 
+void insert_free_block(common_header_t *block)
+{
+    block->next = list_head;
+    list_head = block;
+}
+
+
+common_header_t *get_list_head(void)
+{
+    return list_head;
+}
+
 
 
 

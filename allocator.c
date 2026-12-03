@@ -25,7 +25,8 @@ void *get_mem_block(void *addr, size_t mem_size)
 }
 
 static int init_allocator(void)
-{
+{   
+    // has inital memory already been allocated 
     if (memory_pool != NULL) {
         return 0;
     }
@@ -56,3 +57,36 @@ size_t align_size(size_t num_bytes)
 }
 
 
+void sfree(void *mem_ptr)
+{
+    if (mem_ptr == NULL) {
+        return;
+    }
+
+    common_header_t *block =
+        (common_header_t*)((char*)mem_ptr
+        - sizeof(common_header_t));
+
+    insert_free_block(block);
+}
+
+void *smalloc(size_t num_bytes)
+{
+    if (num_bytes == 0 || num_bytes > MEM_SIZE - sizeof(common_header_t)) {
+        return NULL;
+    }
+
+    if (init_allocator() != 0) {
+        return NULL;
+    }
+
+    size_t aligned_bytes = align_size(num_bytes);
+
+    common_header_t *block = find_first_fit(get_list_head(), aligned_bytes);
+
+    if (block == NULL) {
+        return NULL;
+    }
+
+    return allocate_block(block, aligned_bytes);
+}
