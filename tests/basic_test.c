@@ -5,7 +5,7 @@
 #include "allocator.h" // smalloc, sfree, allocator_list_dump, allocator_free_mem_size, allocator_req_mem
 #include "freelist.h"
 #define N_ALLOCS 45     // Make 45 allocation attempts at max
-#define MAX_REQ_SIZE 16 // Allocate between 1..16 bytes in a request
+#define MAX_REQ_SIZE 128 // Allocate between 1..16 bytes in a request
 
 // Set MEM_SIZE to 1024 in allocator.h
 
