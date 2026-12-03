@@ -25,6 +25,7 @@ void *get_mem_block(void *addr, size_t mem_size)
     return h_ptr;
 }
 
+
 static int init_allocator(void)
 {   
     // has inital memory already been allocated 
@@ -57,6 +58,26 @@ size_t align_size(size_t num_bytes)
     return num_bytes + (alignment - remainder);
 }
 
+static void merge(void)
+{
+    common_header_t *current = get_list_head();
+    size_t header_size = sizeof(common_header_t);
+
+    while (current != NULL && current->next != NULL) {
+        common_header_t *next = current->next;
+        char *end = (char*)current + header_size + current->size;
+
+        //do addresses match
+        if (end == (char*)next) {
+            current->size += header_size + next->size;
+            current->next = next->next;
+        } 
+        else {
+            current = current->next;
+        }
+    }
+}
+
 
 void sfree(void *mem_ptr)
 {
@@ -69,6 +90,8 @@ void sfree(void *mem_ptr)
         - sizeof(common_header_t));
 
     insert_free_block(block);
+
+    merge();
 }
 
 void *smalloc(size_t num_bytes)
@@ -129,3 +152,4 @@ size_t allocator_req_mem(size_t num_bytes)
 {
     return align_size(num_bytes) + sizeof(common_header_t);
 }
+

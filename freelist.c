@@ -1,6 +1,7 @@
 #include "freelist.h"
 #include <sys/mman.h>
 #include "allocator.h"
+#include <stdint.h>
 
 
 static common_header_t *list_head = NULL;
@@ -82,9 +83,25 @@ void* allocate_block(common_header_t* block, size_t aligned_bytes){
     }
 
 void insert_free_block(common_header_t *block)
-{
-    block->next = list_head;
-    list_head = block;
+{   
+    common_header_t *previous = NULL;
+    common_header_t *current = list_head;
+
+    while(current != NULL && (uintptr_t)current < (uintptr_t)block){
+        previous = current;
+        current = current->next;
+    }
+
+    if(previous == NULL){
+        block->next = list_head;
+        list_head = block;
+    }
+    else{
+        block->next = current;
+        previous->next = block;
+    }
+
+    
 }
 
 
@@ -99,21 +116,19 @@ common_header_t* best_fit(common_header_t *head, size_t num_bytes){
     size_t min_error = MEM_SIZE -1;
     common_header_t* best_block = NULL;
 
-    while (head != NULL) {
-        if ((size_t)head->size = num_bytes) {
+    while (head != NULL){
+        if ((size_t)head->size == num_bytes) {
             return head;
         }
         else if((size_t)head->size > num_bytes){
             error = (size_t)head->size - num_bytes; 
-        }
-
-        if(best_block = NULL || error<min_error){
-            min_error = error;
-            best_block = head;
+            if(best_block == NULL || error<min_error){
+                min_error = error;
+                best_block = head;
+            }
         }
         head = head->next;
     }
 
     return best_block;
 }
-

@@ -22,4 +22,6 @@ void *allocate_block(
 
 void insert_free_block(common_header_t *block);
 
+common_header_t *best_fit(common_header_t *head, size_t num_bytes);
+
 #endif
