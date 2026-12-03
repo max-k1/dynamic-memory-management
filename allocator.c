@@ -43,3 +43,16 @@ static int init_allocator(void)
     return 0;
 }
 
+size_t align_size(size_t num_bytes)
+{
+    size_t alignment = _Alignof(max_align_t);
+    size_t remainder = num_bytes % alignment;
+
+    if (remainder == 0) {
+        return num_bytes;
+    }
+
+    return num_bytes + (alignment - remainder);
+}
+
+
