@@ -1,5 +1,6 @@
 #include "freelist.h"
 #include <sys/mman.h>
+#include "allocator.h"
 
 
 static common_header_t *list_head = NULL;
@@ -93,5 +94,26 @@ common_header_t *get_list_head(void)
 }
 
 
+common_header_t* best_fit(common_header_t *head, size_t num_bytes){
+    size_t error;
+    size_t min_error = MEM_SIZE -1;
+    common_header_t* best_block = NULL;
 
+    while (head != NULL) {
+        if ((size_t)head->size = num_bytes) {
+            return head;
+        }
+        else if((size_t)head->size > num_bytes){
+            error = (size_t)head->size - num_bytes; 
+        }
+
+        if(best_block = NULL || error<min_error){
+            min_error = error;
+            best_block = head;
+        }
+        head = head->next;
+    }
+
+    return best_block;
+}
 

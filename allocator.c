@@ -3,6 +3,7 @@
 #include "allocator.h"
 #include "freelist.h"
 #include <sys/mman.h>
+#include <stdio.h>
 
 static void *memory_pool = NULL;
 
@@ -34,7 +35,7 @@ static int init_allocator(void)
     void *mem = get_mem_block(NULL, MEM_SIZE);
 
     if (mem == NULL) {
-        return NULL;
+        return -1;
     }
 
     init_free_list(mem, MEM_SIZE);
@@ -82,11 +83,49 @@ void *smalloc(size_t num_bytes)
 
     size_t aligned_bytes = align_size(num_bytes);
 
-    common_header_t *block = find_first_fit(get_list_head(), aligned_bytes);
+    common_header_t *block = best_fit(get_list_head(), aligned_bytes);
 
     if (block == NULL) {
         return NULL;
     }
 
     return allocate_block(block, aligned_bytes);
+}
+
+void allocator_list_dump(void)
+{
+    common_header_t *current = get_list_head();
+
+    while (current != NULL) {
+        printf("[%d]", current->size);
+
+        if (current->next != NULL) {
+            printf(" -> ");
+        }
+
+        current = current->next;
+    }
+
+    printf("\n");
+}
+
+
+size_t allocator_free_mem_size(void)
+{
+    size_t total = 0;
+
+    common_header_t *current = get_list_head();
+
+    while (current != NULL) {
+        total += (size_t)current->size;
+        current = current->next;
+    }
+
+    return total;
+}
+
+
+size_t allocator_req_mem(size_t num_bytes)
+{
+    return align_size(num_bytes) + sizeof(common_header_t);
 }
