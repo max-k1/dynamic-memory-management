@@ -4,8 +4,15 @@
 #include "freelist.h"
 #include <sys/mman.h>
 #include <stdio.h>
+#include <stdint.h>
 
 static void *memory_pool = NULL;
+
+static arena_t tiny_arena = {NULL, TINY_ARENA_SIZE, NULL};
+
+static arena_t small_arena = {NULL, SMALL_ARENA_SIZE, NULL};
+
+static arena_t medium_arena = {NULL, MEDIUM_ARENA_SIZE, NULL};
 
 void *get_mem_block(void *addr, size_t mem_size)
 {
@@ -25,6 +32,41 @@ void *get_mem_block(void *addr, size_t mem_size)
     return h_ptr;
 }
 
+static int init_arena(arena_t *arena)
+{
+    if (arena->memory_pool != NULL) {
+        return 0;
+    }
+
+    void *mem = get_mem_block(NULL, arena->size);
+
+    if (mem == NULL) {
+        return -1;
+    }
+
+    arena->memory_pool = mem;
+
+    arena->list_head = arena_init_free_list(mem, arena->size);
+
+    return 0;
+}
+
+static int arena_init_allocator(void)
+{
+    if (init_arena(&tiny_arena) != 0) {
+        return -1;
+    }
+
+    if (init_arena(&small_arena) != 0) {
+        return -1;
+    }
+
+    if (init_arena(&medium_arena) != 0) {
+        return -1;
+    }
+
+    return 0;
+}
 
 static int init_allocator(void)
 {   
@@ -58,9 +100,9 @@ size_t align_size(size_t num_bytes)
     return num_bytes + (alignment - remainder);
 }
 
-static void merge(void)
+static void merge(common_header_t *arena_head)
 {
-    common_header_t *current = get_list_head();
+    common_header_t *current = arena_head;
     size_t header_size = sizeof(common_header_t);
 
     while (current != NULL && current->next != NULL) {
@@ -85,18 +127,51 @@ void sfree(void *mem_ptr)
         return;
     }
 
+    uintptr_t address = (uintptr_t)mem_ptr;
+
+    uintptr_t tiny = (uintptr_t)tiny_arena.memory_pool;
+    uintptr_t small = (uintptr_t)small_arena.memory_pool;
+    uintptr_t medium = (uintptr_t)medium_arena.memory_pool;
+
+    arena_t *arena = NULL;
+
+    if (tiny_arena.memory_pool != NULL &&
+        address >= tiny &&
+        address < tiny + tiny_arena.size) {
+
+        arena = &tiny_arena;
+
+    } else if (small_arena.memory_pool != NULL &&
+               address >= small &&
+               address < small + small_arena.size) {
+
+        arena = &small_arena;
+
+    } else if (medium_arena.memory_pool != NULL &&
+               address >= medium &&
+               address < medium + medium_arena.size) {
+
+        arena = &medium_arena;
+    }
+
+    if (arena == NULL) {
+        return;
+    }
+
     common_header_t *block =
-        (common_header_t*)((char*)mem_ptr
+        (common_header_t *)((char *)mem_ptr
         - sizeof(common_header_t));
 
-    insert_free_block(block);
+    insert_free_block(&arena->list_head, block);
 
-    merge();
+    if (ENABLE_MERGE) {
+        merge(arena->list_head);
+    }
 }
 
 void *smalloc(size_t num_bytes)
 {
-    if (num_bytes == 0 || num_bytes > MEM_SIZE - sizeof(common_header_t)) {
+    if (num_bytes == 0 || num_bytes > MEDIUM_ARENA_SIZE - sizeof(common_header_t)) {
         return NULL;
     }
 
@@ -106,13 +181,34 @@ void *smalloc(size_t num_bytes)
 
     size_t aligned_bytes = align_size(num_bytes);
 
-    common_header_t *block = best_fit(get_list_head(), aligned_bytes);
+    size_t required_size = aligned_bytes + sizeof(common_header_t);
 
-    if (block == NULL) {
-        return NULL;
+    arena_t *arena = select_arena(required_size);
+
+    while (arena != NULL) {
+        common_header_t *block;
+
+        if (ENABLE_BEST_FIT) {
+            block = best_fit(arena->list_head, aligned_bytes);
+        } else {
+            block = find_first_fit(arena->list_head, aligned_bytes);
+        }
+
+        if (block != NULL) {
+            return allocate_block(&arena->list_head,
+                                  block, aligned_bytes);
+        }
+
+        if (arena == &tiny_arena) {
+            arena = &small_arena;
+        } else if (arena == &small_arena) {
+            arena = &medium_arena;
+        } else {
+            arena = NULL;
+        }
     }
 
-    return allocate_block(block, aligned_bytes);
+    return NULL;
 }
 
 void allocator_list_dump(void)
@@ -151,5 +247,11 @@ size_t allocator_free_mem_size(void)
 size_t allocator_req_mem(size_t num_bytes)
 {
     return align_size(num_bytes) + sizeof(common_header_t);
+}
+
+
+void allocator_stats(size_t* N, size_t* F, size_t* L){
+    freelist_stats(N,F,L);
+    return;
 }
 
