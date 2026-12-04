@@ -6,12 +6,12 @@
 
 static common_header_t *list_head = NULL;
 
-void init_free_list(void *mem, size_t mem_size) {
+/* void init_free_list(void *mem, size_t mem_size) {
     // Initialize the freelist (list_head is assumed to be defined in this scope)
     list_head = (common_header_t *)mem;
     list_head->size = (int)(mem_size - sizeof(common_header_t));
     list_head->next = NULL;
-}
+} */
 
 common_header_t *arena_init_free_list(void *mem, size_t mem_size){
     common_header_t *head = (common_header_t *)mem;
@@ -145,23 +145,22 @@ common_header_t* best_fit(common_header_t *head, size_t num_bytes){
 
 //N: number of free blocks, F: amount of free memory (in bytes),
 // L: size of the largest free block (in bytes)
-void freelist_stats(size_t *N, size_t *F, size_t *L)
+void freelist_stats(common_header_t *arena_head, size_t *N, size_t *F, size_t *L)
 {
     *N = 0;
     *F = 0;
     *L = 0;
 
-    common_header_t *current = list_head;
+    common_header_t *current = arena_head;
 
     while (current != NULL) {
         (*N)++;
 
-        *F += (size_t)current->size;
+        *F += current->size;
 
-        if ((size_t)current->size> *L) {
-            *L = (size_t)current->size;
+        if ((size_t)current->size > *L) {
+            *L = current->size;
         }
-
         current = current->next;
     }
 }

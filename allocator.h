@@ -7,7 +7,7 @@
 #define MEM_SIZE (10 * 1024 * 1024)
 
 
-#define USE_BEST_FIT 1
+#define ENABLE_BEST_FIT 1
 #define ENABLE_MERGE 1
 
 #define TINY_ARENA_SIZE   (1 * 1024 * 1024)

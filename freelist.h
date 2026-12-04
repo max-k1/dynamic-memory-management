@@ -20,6 +20,6 @@ void *allocate_block(common_header_t **head, common_header_t *block, size_t alig
 
 void insert_free_block(common_header_t **head, common_header_t *block);
 
-void freelist_stats(size_t *N, size_t *F, size_t *L);
+void freelist_stats(common_header_t *arena_head, size_t *N, size_t *F, size_t *L);
 
 #endif

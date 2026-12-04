@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <stdint.h>
 
-static void *memory_pool = NULL;
+// static void *memory_pool = NULL;
 
 static arena_t tiny_arena = {NULL, TINY_ARENA_SIZE, NULL};
 
@@ -68,7 +68,7 @@ static int arena_init_allocator(void)
     return 0;
 }
 
-static int init_allocator(void)
+/* static int init_allocator(void)
 {   
     // has inital memory already been allocated 
     if (memory_pool != NULL) {
@@ -86,7 +86,7 @@ static int init_allocator(void)
     memory_pool = mem;
 
     return 0;
-}
+} */
 
 size_t align_size(size_t num_bytes)
 {
@@ -120,6 +120,19 @@ static void merge(common_header_t *arena_head)
     }
 }
 
+static arena_t *select_arena(size_t required_size)
+{
+    if (required_size <= TINY_LIMIT) {
+        return &tiny_arena;
+
+    } else if (required_size <= SMALL_LIMIT) {
+        return &small_arena;
+
+    } else {
+        return &medium_arena;
+    }
+}
+
 
 void sfree(void *mem_ptr)
 {
@@ -135,22 +148,15 @@ void sfree(void *mem_ptr)
 
     arena_t *arena = NULL;
 
-    if (tiny_arena.memory_pool != NULL &&
-        address >= tiny &&
-        address < tiny + tiny_arena.size) {
-
+    if (tiny_arena.memory_pool != NULL && address >= tiny && address < tiny + tiny_arena.size) {
         arena = &tiny_arena;
 
-    } else if (small_arena.memory_pool != NULL &&
-               address >= small &&
-               address < small + small_arena.size) {
-
+    } else if (small_arena.memory_pool != NULL && address >= small && 
+        address < small + small_arena.size) {
         arena = &small_arena;
 
-    } else if (medium_arena.memory_pool != NULL &&
-               address >= medium &&
+    } else if (medium_arena.memory_pool != NULL && address >= medium &&
                address < medium + medium_arena.size) {
-
         arena = &medium_arena;
     }
 
@@ -175,7 +181,7 @@ void *smalloc(size_t num_bytes)
         return NULL;
     }
 
-    if (init_allocator() != 0) {
+    if (arena_init_allocator() != 0) {
         return NULL;
     }
 
@@ -250,8 +256,26 @@ size_t allocator_req_mem(size_t num_bytes)
 }
 
 
-void allocator_stats(size_t* N, size_t* F, size_t* L){
-    freelist_stats(N,F,L);
-    return;
-}
+void allocator_stats(size_t *N, size_t *F, size_t *L)
+{
+    size_t n, f, l;
 
+    *N = 0;
+    *F = 0;
+    *L = 0;
+
+    arena_t *arenas[] = {
+        &tiny_arena,
+        &small_arena,
+        &medium_arena
+    };
+
+    for (int i = 0; i < 3; i++) {
+        freelist_stats(arenas[i]->list_head, &n, &f, &l);
+        *N += n;
+        *F += f;
+        if (l > *L) {
+            *L = l;
+        }
+    }
+}
