@@ -5,14 +5,26 @@
 #include <sys/mman.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <pthread.h>
 
 // static void *memory_pool = NULL;
 
-static arena_t tiny_arena = {NULL, TINY_ARENA_SIZE, NULL};
+static arena_t tiny_arena = {
+    .size = TINY_ARENA_SIZE,
+    .lock = PTHREAD_MUTEX_INITIALIZER
+};
 
-static arena_t small_arena = {NULL, SMALL_ARENA_SIZE, NULL};
+static arena_t small_arena = {
+    .size = SMALL_ARENA_SIZE,
+    .lock = PTHREAD_MUTEX_INITIALIZER
+};
 
-static arena_t medium_arena = {NULL, MEDIUM_ARENA_SIZE, NULL};
+static arena_t medium_arena = {
+    .size = MEDIUM_ARENA_SIZE,
+    .lock = PTHREAD_MUTEX_INITIALIZER
+};
+
+static pthread_mutex_t allocator_lock = PTHREAD_MUTEX_INITIALIZER; 
 
 void *get_mem_block(void *addr, size_t mem_size)
 {
@@ -134,7 +146,7 @@ static arena_t *select_arena(size_t required_size)
 }
 
 
-void sfree(void *mem_ptr)
+void sfree_unlocked(void *mem_ptr)
 {
     if (mem_ptr == NULL) {
         return;
@@ -168,14 +180,18 @@ void sfree(void *mem_ptr)
         (common_header_t *)((char *)mem_ptr
         - sizeof(common_header_t));
 
+    pthread_mutex_lock(&arena->lock);
+
     insert_free_block(&arena->list_head, block);
 
     if (ENABLE_MERGE) {
         merge(arena->list_head);
     }
+
+    pthread_mutex_unlock(&arena->lock);
 }
 
-void *smalloc(size_t num_bytes)
+void *smalloc_unlocked(size_t num_bytes)
 {
     if (num_bytes == 0 || num_bytes > MEDIUM_ARENA_SIZE - sizeof(common_header_t)) {
         return NULL;
@@ -192,8 +208,9 @@ void *smalloc(size_t num_bytes)
     arena_t *arena = select_arena(required_size);
 
     while (arena != NULL) {
-        common_header_t *block;
+        pthread_mutex_lock(&arena->lock);
 
+        common_header_t *block;
         if (ENABLE_BEST_FIT) {
             block = best_fit(arena->list_head, aligned_bytes);
         } else {
@@ -201,9 +218,12 @@ void *smalloc(size_t num_bytes)
         }
 
         if (block != NULL) {
-            return allocate_block(&arena->list_head,
-                                  block, aligned_bytes);
+            void *ptr = allocate_block(&arena->list_head, block, aligned_bytes);
+            pthread_mutex_unlock(&arena->lock);
+            return ptr;
         }
+
+        pthread_mutex_unlock(&arena->lock);
 
         if (arena == &tiny_arena) {
             arena = &small_arena;
@@ -278,4 +298,39 @@ void allocator_stats(size_t *N, size_t *F, size_t *L)
             *L = l;
         }
     }
+}
+
+void allocator_print_zone_fragmentation(void)
+{
+    const arena_t *arenas[] = {&tiny_arena, &small_arena, &medium_arena};
+    const char *names[] = {"TINY", "SMALL", "MEDIUM"};
+
+    for (size_t i = 0; i < 3; ++i) {
+        size_t nodes, free_bytes, largest;
+        freelist_stats(arenas[i]->list_head, &nodes, &free_bytes, &largest);
+
+        double fragmentation = 0.0;
+        if (free_bytes > 0) {
+            fragmentation = 1.0 - (double)largest / free_bytes;
+        }
+
+        printf("%s: %.4f (free %zu bytes, largest %zu bytes)\n",
+               names[i], fragmentation, free_bytes, largest);
+    }
+}
+
+void *smalloc(size_t num_bytes)
+{
+    pthread_mutex_lock(&allocator_lock);
+    void *ptr = smalloc_unlocked(num_bytes);
+    pthread_mutex_unlock(&allocator_lock);
+
+    return ptr;
+}
+
+void sfree(void *mem_ptr)
+{
+    pthread_mutex_lock(&allocator_lock);
+    sfree_unlocked(mem_ptr);
+    pthread_mutex_unlock(&allocator_lock);
 }

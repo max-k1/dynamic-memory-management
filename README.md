@@ -113,3 +113,43 @@ Freelist Length:
 External Fragmentation (1 - L/F): 
         Final: 0.2903
         Maximum: 0.4775
+
+
+Arena stress test 
+Overall: 
+        Total Memory: 10.00 MB
+        Requests: 50000
+        Memory Requested: 784.37 MB
+        Memory Allocated: 9.92 MB
+
+Success Ratios: 
+        Successful Allocations: 1772
+        Successful Requests: 3.54%
+        Successful Allocation (bytes): 1.26%
+
+Before Heap Overflow (First Failure): 
+        Requests: 413
+        Memory Allocated: 6.40 MB
+        Free Memory at Failure: 3.59 MB (3676.22 KB)
+        Request Size at Failure: 20.17 KB
+        Memory Utilization at Failure: 0.64
+        Bytes-to-Failure Turnover (BTF): 0.64 x MEM_SIZE
+
+Freelist Length: 
+        Final: 79
+        Maximum: 80
+
+External Fragmentation (1 - L/F): 
+        Final: 0.0083
+        Maximum: 0.5757
+
+TINY: 0.0000 (free 999488 bytes, largest 999488 bytes)
+SMALL: 0.9540 (free 5216 bytes, largest 240 bytes)
+MEDIUM: 0.9242 (free 3168 bytes, largest 240 bytes)
+
+Comparasion: The single heap satisfied every request. The three-arena allocator first failed on request \(414\), even though \(3.59\,\mathrm{MiB}\) remained free. The \(20.17\,\mathrm{KiB}\) request could only use MEDIUM, which had no sufficiently large contiguous block. Free space in the other arenas could not help satisfy it.
+
+The three-arena allocator ended with lower overall fragmentation (\(0.0083\) versus \(0.2903\)). Its per-zone figures explain why. TINY had \(999{,}488\) free bytes in one block, while the largest free block in both SMALL and MEDIUM was only \(240\) bytes. That large TINY block drove down the overall figure even though SMALL and MEDIUM were heavily fragmented (\(0.9540\) and \(0.9242\)).
+
+
+The two-thread allocator test passed with the global mutex enabled. Both threads verified their allocation contents, the free lists coalesced back to one block per arena, and ThreadSanitizer reported no data races during this run.

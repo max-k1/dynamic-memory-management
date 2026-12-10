@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include "freelist.h"
+#include <pthread.h>
 
 #define MEM_SIZE (10 * 1024 * 1024)
 
@@ -21,6 +22,7 @@ typedef struct arena {
     void *memory_pool;
     size_t size;
     common_header_t *list_head;
+    pthread_mutex_t lock;
 } arena_t;
 
 // allocation functions
@@ -36,5 +38,7 @@ size_t allocator_free_mem_size(void);
 size_t allocator_req_mem(size_t num_bytes);
 
 void allocator_stats(size_t *N, size_t *F, size_t *L);
+
+void allocator_print_zone_fragmentation(void);
 
 #endif

@@ -23,9 +23,9 @@
 
 // Tunable Parameters (keep these value to test all version first)
 #define N_REQUESTS   50000         // total number of allocation requests
-#define MAX_REQ_SIZE 32 * 1024     // cap on a single request size (bytes)
+#define MAX_REQ_SIZE (32 * 1024)     // cap on a single request size (bytes)
 #define D_FREQ       128           // every D_FREQ allocations, free a random live block to create holes
-#define LIVE         1024*4          // number of concurrently live allocations to keep
+#define LIVE         (1024*4)          // number of concurrently live allocations to keep
 
 // Random request size in [1..MAX_REQ_SIZE]
 static inline size_t rand_size() { return (size_t)(rand() % MAX_REQ_SIZE) + 1; }
@@ -151,6 +151,8 @@ int main(void) {
     printf("\tMaximum: %.4f\n", ext_frag_max);
 
     printf("\n");
+
+    allocator_print_zone_fragmentation();
 
     return 0;
 }
