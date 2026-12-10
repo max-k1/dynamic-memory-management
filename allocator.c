@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <pthread.h>
+#include <stdatomic.h>
+#include <stdbool.h>
 
 // static void *memory_pool = NULL;
 
@@ -24,7 +26,8 @@ static arena_t medium_arena = {
     .lock = PTHREAD_MUTEX_INITIALIZER
 };
 
-static pthread_mutex_t allocator_lock = PTHREAD_MUTEX_INITIALIZER; 
+static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
+static atomic_bool arenas_ready = false;
 
 void *get_mem_block(void *addr, size_t mem_size)
 {
@@ -78,6 +81,27 @@ static int arena_init_allocator(void)
     }
 
     return 0;
+}
+
+static int ensure_arenas_ready(void)
+{
+    if (atomic_load(&arenas_ready)) {
+        return 0;
+    }
+
+    pthread_mutex_lock(&init_lock);
+
+    int result = 0;
+    if (!atomic_load(&arenas_ready)) {
+        result = arena_init_allocator();
+
+        if (result == 0) {
+            atomic_store(&arenas_ready, true);
+        }
+    }
+
+    pthread_mutex_unlock(&init_lock);
+    return result;
 }
 
 /* static int init_allocator(void)
@@ -146,9 +170,9 @@ static arena_t *select_arena(size_t required_size)
 }
 
 
-void sfree_unlocked(void *mem_ptr)
-{
-    if (mem_ptr == NULL) {
+void sfree(void *mem_ptr)
+{   
+    if (mem_ptr == NULL || !atomic_load(&arenas_ready)) {
         return;
     }
 
@@ -191,13 +215,13 @@ void sfree_unlocked(void *mem_ptr)
     pthread_mutex_unlock(&arena->lock);
 }
 
-void *smalloc_unlocked(size_t num_bytes)
+void *smalloc(size_t num_bytes)
 {
     if (num_bytes == 0 || num_bytes > MEDIUM_ARENA_SIZE - sizeof(common_header_t)) {
         return NULL;
     }
 
-    if (arena_init_allocator() != 0) {
+    if (ensure_arenas_ready() != 0) {
         return NULL;
     }
 
@@ -317,20 +341,4 @@ void allocator_print_zone_fragmentation(void)
         printf("%s: %.4f (free %zu bytes, largest %zu bytes)\n",
                names[i], fragmentation, free_bytes, largest);
     }
-}
-
-void *smalloc(size_t num_bytes)
-{
-    pthread_mutex_lock(&allocator_lock);
-    void *ptr = smalloc_unlocked(num_bytes);
-    pthread_mutex_unlock(&allocator_lock);
-
-    return ptr;
-}
-
-void sfree(void *mem_ptr)
-{
-    pthread_mutex_lock(&allocator_lock);
-    sfree_unlocked(mem_ptr);
-    pthread_mutex_unlock(&allocator_lock);
 }
