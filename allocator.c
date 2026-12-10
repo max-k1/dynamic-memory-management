@@ -29,6 +29,20 @@ static arena_t medium_arena = {
 static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
 static atomic_bool arenas_ready = false;
 
+#ifdef USE_GLOBAL_LOCK
+static pthread_mutex_t benchmark_lock = PTHREAD_MUTEX_INITIALIZER;
+#endif
+
+static pthread_mutex_t *lock_for_arena(arena_t *arena)
+{
+#ifdef USE_GLOBAL_LOCK
+    (void)arena;
+    return &benchmark_lock;
+#else
+    return &arena->lock;
+#endif
+}
+
 void *get_mem_block(void *addr, size_t mem_size)
 {
     void *h_ptr = mmap(
@@ -204,7 +218,7 @@ void sfree(void *mem_ptr)
         (common_header_t *)((char *)mem_ptr
         - sizeof(common_header_t));
 
-    pthread_mutex_lock(&arena->lock);
+    pthread_mutex_lock(lock_for_arena(arena));
 
     insert_free_block(&arena->list_head, block);
 
@@ -212,7 +226,7 @@ void sfree(void *mem_ptr)
         merge(arena->list_head);
     }
 
-    pthread_mutex_unlock(&arena->lock);
+    pthread_mutex_unlock(lock_for_arena(arena));
 }
 
 void *smalloc(size_t num_bytes)
@@ -232,7 +246,7 @@ void *smalloc(size_t num_bytes)
     arena_t *arena = select_arena(required_size);
 
     while (arena != NULL) {
-        pthread_mutex_lock(&arena->lock);
+        pthread_mutex_lock(lock_for_arena(arena));
 
         common_header_t *block;
         if (ENABLE_BEST_FIT) {
@@ -243,7 +257,7 @@ void *smalloc(size_t num_bytes)
 
         if (block != NULL) {
             void *ptr = allocate_block(&arena->list_head, block, aligned_bytes);
-            pthread_mutex_unlock(&arena->lock);
+            pthread_mutex_unlock(lock_for_arena(arena));
             return ptr;
         }
 
