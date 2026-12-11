@@ -5,14 +5,43 @@
 #include <sys/mman.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdbool.h>
 
 // static void *memory_pool = NULL;
 
-static arena_t tiny_arena = {NULL, TINY_ARENA_SIZE, NULL};
+static arena_t tiny_arena = {
+    .size = TINY_ARENA_SIZE,
+    .lock = PTHREAD_MUTEX_INITIALIZER
+};
 
-static arena_t small_arena = {NULL, SMALL_ARENA_SIZE, NULL};
+static arena_t small_arena = {
+    .size = SMALL_ARENA_SIZE,
+    .lock = PTHREAD_MUTEX_INITIALIZER
+};
 
-static arena_t medium_arena = {NULL, MEDIUM_ARENA_SIZE, NULL};
+static arena_t medium_arena = {
+    .size = MEDIUM_ARENA_SIZE,
+    .lock = PTHREAD_MUTEX_INITIALIZER
+};
+
+static pthread_mutex_t init_lock = PTHREAD_MUTEX_INITIALIZER;
+static atomic_bool arenas_ready = false;
+
+#ifdef USE_GLOBAL_LOCK
+static pthread_mutex_t benchmark_lock = PTHREAD_MUTEX_INITIALIZER;
+#endif
+
+static pthread_mutex_t *lock_for_arena(arena_t *arena)
+{
+#ifdef USE_GLOBAL_LOCK
+    (void)arena;
+    return &benchmark_lock;
+#else
+    return &arena->lock;
+#endif
+}
 
 void *get_mem_block(void *addr, size_t mem_size)
 {
@@ -66,6 +95,27 @@ static int arena_init_allocator(void)
     }
 
     return 0;
+}
+
+static int ensure_arenas_ready(void)
+{
+    if (atomic_load(&arenas_ready)) {
+        return 0;
+    }
+
+    pthread_mutex_lock(&init_lock);
+
+    int result = 0;
+    if (!atomic_load(&arenas_ready)) {
+        result = arena_init_allocator();
+
+        if (result == 0) {
+            atomic_store(&arenas_ready, true);
+        }
+    }
+
+    pthread_mutex_unlock(&init_lock);
+    return result;
 }
 
 /* static int init_allocator(void)
@@ -135,8 +185,8 @@ static arena_t *select_arena(size_t required_size)
 
 
 void sfree(void *mem_ptr)
-{
-    if (mem_ptr == NULL) {
+{   
+    if (mem_ptr == NULL || !atomic_load(&arenas_ready)) {
         return;
     }
 
@@ -168,11 +218,15 @@ void sfree(void *mem_ptr)
         (common_header_t *)((char *)mem_ptr
         - sizeof(common_header_t));
 
+    pthread_mutex_lock(lock_for_arena(arena));
+
     insert_free_block(&arena->list_head, block);
 
     if (ENABLE_MERGE) {
         merge(arena->list_head);
     }
+
+    pthread_mutex_unlock(lock_for_arena(arena));
 }
 
 void *smalloc(size_t num_bytes)
@@ -181,7 +235,7 @@ void *smalloc(size_t num_bytes)
         return NULL;
     }
 
-    if (arena_init_allocator() != 0) {
+    if (ensure_arenas_ready() != 0) {
         return NULL;
     }
 
@@ -192,8 +246,9 @@ void *smalloc(size_t num_bytes)
     arena_t *arena = select_arena(required_size);
 
     while (arena != NULL) {
-        common_header_t *block;
+        pthread_mutex_lock(lock_for_arena(arena));
 
+        common_header_t *block;
         if (ENABLE_BEST_FIT) {
             block = best_fit(arena->list_head, aligned_bytes);
         } else {
@@ -201,9 +256,12 @@ void *smalloc(size_t num_bytes)
         }
 
         if (block != NULL) {
-            return allocate_block(&arena->list_head,
-                                  block, aligned_bytes);
+            void *ptr = allocate_block(&arena->list_head, block, aligned_bytes);
+            pthread_mutex_unlock(lock_for_arena(arena));
+            return ptr;
         }
+
+        pthread_mutex_unlock(&arena->lock);
 
         if (arena == &tiny_arena) {
             arena = &small_arena;
@@ -277,5 +335,24 @@ void allocator_stats(size_t *N, size_t *F, size_t *L)
         if (l > *L) {
             *L = l;
         }
+    }
+}
+
+void allocator_print_zone_fragmentation(void)
+{
+    const arena_t *arenas[] = {&tiny_arena, &small_arena, &medium_arena};
+    const char *names[] = {"TINY", "SMALL", "MEDIUM"};
+
+    for (size_t i = 0; i < 3; ++i) {
+        size_t nodes, free_bytes, largest;
+        freelist_stats(arenas[i]->list_head, &nodes, &free_bytes, &largest);
+
+        double fragmentation = 0.0;
+        if (free_bytes > 0) {
+            fragmentation = 1.0 - (double)largest / free_bytes;
+        }
+
+        printf("%s: %.4f (free %zu bytes, largest %zu bytes)\n",
+               names[i], fragmentation, free_bytes, largest);
     }
 }
