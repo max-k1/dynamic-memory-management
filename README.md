@@ -128,3 +128,12 @@ for workload in ("mixed", "same"):
         print(f"{workload} {mode}: {median(times):.2f} ms")
 PY
 ```
+
+
+AI declaration
+We used ChatGPT to clarify memory management concepts, including free
+lists, alignment, fragmentation and coalescing. It helped me identify and
+implement relevant C and POSIX APIs, including mmap and pthread
+mutexes. I also used it to suggest and run build and test commands, debug
+allocator behaviour, generate and extend stress tests and benchmark
+scripts and parts of this README.
