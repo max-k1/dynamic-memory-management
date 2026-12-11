@@ -130,7 +130,7 @@ PY
 ```
 
 
-AI declaration
+## AI declaration
 We used ChatGPT to clarify memory management concepts, including free
 lists, alignment, fragmentation and coalescing. It helped me identify and
 implement relevant C and POSIX APIs, including mmap and pthread
