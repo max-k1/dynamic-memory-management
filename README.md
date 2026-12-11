@@ -153,3 +153,6 @@ The three-arena allocator ended with lower overall fragmentation (\(0.0083\) ver
 
 
 The two-thread allocator test passed with the global mutex enabled. Both threads verified their allocation contents, the free lists coalesced back to one block per arena, and ThreadSanitizer reported no data races during this run.
+
+I compared global and per-arena locking over eight runs per workload, alternating which build ran first. With one thread per arena, separate locks allowed the workers to allocate concurrently, but median elapsed time increased from \(68.28\,\mathrm{ms}\) to \(95.78\,\mathrm{ms}\). When all three threads used TINY, median elapsed time fell from \(72.99\,\mathrm{ms}\) to \(67.19\,\mathrm{ms}\). Both builds shared one mutex in the TINY workload, so its improvement cannot be attributed to threads using different locks. On this machine, splitting the lock did not improve performance for the mixed workload it was designed to benefit.
+
