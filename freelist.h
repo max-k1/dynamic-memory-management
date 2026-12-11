@@ -10,8 +10,6 @@ typedef struct common_header {
 
 common_header_t *arena_init_free_list(void *mem, size_t mem_size);
 
-common_header_t *get_list_head(void);
-
 common_header_t *find_first_fit(common_header_t *head, size_t num_bytes);
 
 common_header_t *best_fit(common_header_t *head, size_t num_bytes);

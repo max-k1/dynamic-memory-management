@@ -25,12 +25,12 @@ typedef struct arena {
     pthread_mutex_t lock;
 } arena_t;
 
-// allocation functions
+//allocation functions
 void *smalloc(size_t num_bytes);
 
 void sfree(void *mem_ptr);
 
-// test functions
+//Diagnostics for use when no threads are modifying the arenas.
 void allocator_list_dump(void);
 
 size_t allocator_free_mem_size(void);

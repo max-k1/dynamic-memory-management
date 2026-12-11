@@ -246,7 +246,8 @@ void *smalloc(size_t num_bytes)
     arena_t *arena = select_arena(required_size);
 
     while (arena != NULL) {
-        pthread_mutex_lock(lock_for_arena(arena));
+        pthread_mutex_t *lock = lock_for_arena(arena);
+        pthread_mutex_lock(lock);
 
         common_header_t *block;
         if (ENABLE_BEST_FIT) {
@@ -257,11 +258,11 @@ void *smalloc(size_t num_bytes)
 
         if (block != NULL) {
             void *ptr = allocate_block(&arena->list_head, block, aligned_bytes);
-            pthread_mutex_unlock(lock_for_arena(arena));
+            pthread_mutex_unlock(lock);
             return ptr;
         }
 
-        pthread_mutex_unlock(&arena->lock);
+        pthread_mutex_unlock(lock);
 
         if (arena == &tiny_arena) {
             arena = &small_arena;
@@ -277,34 +278,26 @@ void *smalloc(size_t num_bytes)
 
 void allocator_list_dump(void)
 {
-    common_header_t *current = get_list_head();
+    const arena_t *arenas[] = {&tiny_arena, &small_arena, &medium_arena};
+    const char *names[] = {"TINY", "SMALL", "MEDIUM"};
 
-    while (current != NULL) {
-        printf("[%d]", current->size);
-
-        if (current->next != NULL) {
-            printf(" -> ");
+    for (size_t i = 0; i < 3; ++i) {
+        printf("%s:", names[i]);
+        for (const common_header_t *block = arenas[i]->list_head; block != NULL; block = block->next) {
+            printf(" [%d]", block->size);
+            if (block->next != NULL) {
+                printf(" ->");
+            }
         }
-
-        current = current->next;
+        putchar('\n');
     }
-
-    printf("\n");
 }
-
 
 size_t allocator_free_mem_size(void)
 {
-    size_t total = 0;
-
-    common_header_t *current = get_list_head();
-
-    while (current != NULL) {
-        total += (size_t)current->size;
-        current = current->next;
-    }
-
-    return total;
+    size_t nodes, free_bytes, largest;
+    allocator_stats(&nodes, &free_bytes, &largest);
+    return free_bytes;
 }
 
 

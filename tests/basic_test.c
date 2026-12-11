@@ -93,5 +93,5 @@ int main(void)
         printf("\nAllocation Required at Failure: %zu bytes\n\n", allocator_req_mem(failed_allocation_size));
     }
 
-    return 0;
+    return no_failure ? EXIT_SUCCESS : EXIT_FAILURE;
 }

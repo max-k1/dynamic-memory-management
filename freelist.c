@@ -4,15 +4,6 @@
 #include <stdint.h>
 
 
-static common_header_t *list_head = NULL;
-
-/* void init_free_list(void *mem, size_t mem_size) {
-    // Initialize the freelist (list_head is assumed to be defined in this scope)
-    list_head = (common_header_t *)mem;
-    list_head->size = (int)(mem_size - sizeof(common_header_t));
-    list_head->next = NULL;
-} */
-
 common_header_t *arena_init_free_list(void *mem, size_t mem_size){
     common_header_t *head = (common_header_t *)mem;
 
@@ -112,12 +103,6 @@ void insert_free_block(common_header_t** arena_head ,common_header_t *block)
     }
 
     
-}
-
-
-common_header_t *get_list_head(void)
-{
-    return list_head;
 }
 
 

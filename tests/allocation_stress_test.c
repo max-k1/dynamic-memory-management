@@ -4,7 +4,7 @@
  * - Assumes 10MB total memory (to be set as MEM_SIZE value in allocator.h)
  * - Makes 50,000 allocation requests to push the allocator.
  * - Uses random sizes of up to 32 KB per allocation to exercise many paths.
- * - Keeps 512 live blocks (active allocations) to maintain pressure.
+ * - Keeps up to 4096 live blocks (active allocations) to maintain pressure.
  * - Every 128 requests frees a random live block to create holes.
  * - Tracks an external fragmentation marker: (1 − L/F) (L = largest free block, F = total free memory)
  * - Reports utilization (fraction of heap used) and turnover (total memory allocated as multiples of heap size) at the point of first failure 
@@ -18,7 +18,6 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <time.h>
 #include "allocator.h"   // smalloc, sfree, allocator_stats
 
 // Tunable Parameters (keep these value to test all version first)
@@ -31,7 +30,7 @@
 static inline size_t rand_size() { return (size_t)(rand() % MAX_REQ_SIZE) + 1; }
 
 int main(void) {
-    srand(time(0)); // seed the rng
+    srand(1); // Repeat the workload on the same C library.
   
     size_t success = 0;                          // # successful allocations so far
     size_t before_first_failure = N_REQUESTS;    // stays N_REQUESTS if no failure occurs
